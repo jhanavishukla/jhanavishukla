@@ -2,8 +2,8 @@
 """Generate seamless dark-mode editorial SVGs for jhanavishukla's GitHub profile.
 
 Outputs (under assets/):
-  - hero.svg    (viewBox="0 0 1000 420"): Vector Instrument Serif hero + SMIL 3D globe
-  - metrics.svg (viewBox="0 0 1000 105"): 4-column stat strip
+  - hero.svg    (viewBox="0 0 1000 430"): Vector Instrument Serif hero + SMIL 3D globe
+  - metrics.svg (viewBox="0 0 1000 110"): 4-column stat strip
   - record.svg  (viewBox="0 0 1000 470"): (01) RECORD 5-row timeline
   - signal.svg  (viewBox="0 0 1000 200"): (02) SIGNAL 52x7 dot-grid matrix
 
@@ -147,9 +147,11 @@ class VectorTextRenderer:
         y: float,
         font_size: float,
         tracking: float = 0.0,
+        scale_x: float = 1.0,
     ) -> Tuple[str, float]:
         """Return (svg_path_d, advance_width_px) with baseline at (x, y)."""
-        scale = font_size / self.upm
+        scale_y = font_size / self.upm
+        scale_x_abs = scale_y * scale_x
         pen = SVGPathPen(self.glyph_set)
         cursor_x = x
         prev_glyph: Optional[str] = None
@@ -157,14 +159,14 @@ class VectorTextRenderer:
         for idx, ch in enumerate(text):
             gname = self.cmap.get(ord(ch), ".notdef")
             if prev_glyph is not None:
-                cursor_x += self.kern_pairs.get((prev_glyph, gname), 0) * scale
+                cursor_x += self.kern_pairs.get((prev_glyph, gname), 0) * scale_x_abs
 
             glyph = self.glyph_set[gname]
-            tpen = TransformPen(pen, (scale, 0, 0, -scale, cursor_x, y))
+            tpen = TransformPen(pen, (scale_x_abs, 0, 0, -scale_y, cursor_x, y))
             glyph.draw(tpen)
 
             adv_w, _ = self.hmtx[gname]
-            cursor_x += adv_w * scale
+            cursor_x += adv_w * scale_x_abs
             if idx < len(text) - 1:
                 cursor_x += tracking
             prev_glyph = gname
@@ -201,14 +203,18 @@ def project_3d(
 
 
 def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
-    """Build seamless assets/hero.svg (viewBox='0 0 1000 420')."""
-    name1_d, _ = reg.text_to_path("Jhanavi", x=0, y=175, font_size=138, tracking=-1.5)
-    name2_d, _ = ita.text_to_path("Shukla", x=2, y=295, font_size=138, tracking=-1.5)
+    """Build seamless assets/hero.svg (viewBox='0 0 1000 430')."""
+    name1_d, name1_w = reg.text_to_path(
+        "Jhanavi", x=0, y=198, font_size=182, tracking=-1.5, scale_x=1.21
+    )
+    name2_d, name2_w = ita.text_to_path(
+        "Shukla", x=2, y=342, font_size=182, tracking=-1.5, scale_x=1.21
+    )
     tagline_d, _ = ita.text_to_path(
-        "Learning to build systems that scale.", x=2, y=348, font_size=22, tracking=0.2
+        "Learning to build systems that scale.", x=2, y=395, font_size=25, tracking=0.2
     )
 
-    cx, cy, r = 815.0, 215.0, 132.0
+    cx, cy, r = 825.0, 215.0, 132.0
     n_frames = 30  # 12 deg steps over 20s
     key_times = ";".join(f"{i / n_frames:.3f}" for i in range(n_frames + 1))
 
@@ -270,18 +276,18 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
         px, py, z = project_3d(21.15, cur_lon, cx, cy, r)
         ind_cxs.append(f"{px:.1f}")
         ind_cys.append(f"{py:.1f}")
-        if z >= -0.05:
-            vis = max(0.0, min(1.0, (z + 0.05) / 0.35))
-            ind_ops.append(f"{0.15 + 0.85 * vis:.2f}")
-            ring_ops.append(f"{0.05 + 0.25 * vis:.2f}")
+        if z >= 0.0:
+            vis = max(0.0, min(1.0, z / 0.25))
+            ind_ops.append(f"{0.35 + 0.65 * vis:.2f}")
+            ring_ops.append(f"{0.18 + 0.82 * vis:.2f}")
         else:
-            ind_ops.append("0.12")
-            ring_ops.append("0.04")
+            ind_ops.append("0.14")
+            ring_ops.append("0.06")
 
     return "\n".join(
         [
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" width="1000" height="420" role="img" aria-label="Jhanavi Shukla">',
-            '  <rect x="0" y="0" width="1000" height="420" fill="#0D1117" />',
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" width="1000" height="430" role="img" aria-label="Jhanavi Shukla">',
+            '  <rect x="0" y="0" width="1000" height="430" fill="#0D1117" />',
             "",
             "  <!-- Top Metadata Bar -->",
             f'  <text x="0" y="32" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E" xml:space="preserve">BACKEND &amp; AI/ML&#160;&#160;&#160;/&#160;&#160;&#160;RAMDEOBABA UNIVERSITY</text>',
@@ -300,19 +306,19 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "  </g>",
             "",
             "  <!-- Central India Marker (21.15° N, 79.09° E) -->",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="24" fill="none" stroke="#F2542D" stroke-opacity="0.3" stroke-width="1" opacity="{ring_ops[0]}">',
+            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="22" fill="none" stroke="#FF5522" stroke-opacity="0.55" stroke-width="1.2" opacity="{ring_ops[0]}">',
             f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="opacity" values="{";".join(ring_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             "  </circle>",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="4.5" fill="#F2542D" opacity="{ind_ops[0]}">',
+            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="5" fill="#FF5522" opacity="{ind_ops[0]}">',
             f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="opacity" values="{";".join(ind_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             "  </circle>",
             "",
-            f'  <text x="815" y="382" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.5" fill="#8B949E" xml:space="preserve">21.15° N&#160;&#160;&#160;79.09° E&#160;&#160;&#160;INDIA</text>',
-            '  <line x1="0" y1="412" x2="1000" y2="412" stroke="#21262D" stroke-width="1" />',
+            f'  <text x="825" y="395" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.5" fill="#8B949E" xml:space="preserve">21.15° N&#160;&#160;&#160;79.09° E&#160;&#160;&#160;INDIA</text>',
+            '  <line x1="0" y1="422" x2="1000" y2="422" stroke="#21262D" stroke-width="1" />',
             "</svg>",
             "",
         ]
@@ -320,7 +326,7 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
 
 
 def build_metrics_svg(reg: VectorTextRenderer) -> str:
-    """Build seamless assets/metrics.svg (viewBox='0 0 1000 105')."""
+    """Build seamless assets/metrics.svg (viewBox='0 0 1000 110')."""
     cols = [
         ("HACKATHON", "SIH Qualifier", 0),
         ("COMMUNITY", "AWS Builder", 250),
@@ -329,20 +335,20 @@ def build_metrics_svg(reg: VectorTextRenderer) -> str:
     ]
 
     lines = [
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 105" width="1000" height="105" role="img" aria-label="Highlights">',
-        '  <rect x="0" y="0" width="1000" height="105" fill="#0D1117" />',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 110" width="1000" height="110" role="img" aria-label="Highlights">',
+        '  <rect x="0" y="0" width="1000" height="110" fill="#0D1117" />',
     ]
 
     for label, value, x_pos in cols:
         lines.append(
             f'  <text x="{x_pos}" y="28" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2" fill="#8B949E">{label}</text>'
         )
-        val_d, _ = reg.text_to_path(value, x=float(x_pos), y=66.0, font_size=30.0, tracking=-0.2)
+        val_d, _ = reg.text_to_path(value, x=float(x_pos), y=72.0, font_size=38.0, tracking=-0.2)
         lines.append(f'  <path d="{val_d}" fill="#F0F6FC" />')
 
     lines.extend(
         [
-            '  <line x1="0" y1="98" x2="1000" y2="98" stroke="#21262D" stroke-width="1" />',
+            '  <line x1="0" y1="103" x2="1000" y2="103" stroke="#21262D" stroke-width="1" />',
             "</svg>",
             "",
         ]
