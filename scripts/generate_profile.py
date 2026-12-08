@@ -205,10 +205,10 @@ def project_3d(
 def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
     """Build seamless assets/hero.svg (viewBox='0 0 1000 430')."""
     name1_d, name1_w = reg.text_to_path(
-        "Jhanavi", x=0, y=198, font_size=182, tracking=-1.5, scale_x=1.21
+        "Jhanavi", x=0, y=208, font_size=130, tracking=-1.5, scale_x=1.21
     )
     name2_d, name2_w = ita.text_to_path(
-        "Shukla", x=2, y=342, font_size=182, tracking=-1.5, scale_x=1.21
+        "Shukla", x=2, y=312, font_size=130, tracking=-1.5, scale_x=1.21
     )
     tagline_d, _ = ita.text_to_path(
         "Learning to build systems that scale.", x=2, y=395, font_size=25, tracking=0.2
