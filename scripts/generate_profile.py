@@ -265,60 +265,78 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
         )
 
-    # 2. CSS @keyframes 3D Dot-Matrix Globe (centered cx=775, cy=228, r=132)
-    # Two counter-translating tiled latitude/longitude dot strips clipped inside circle r=132
+    # 2. True 3D Spherical Dot-Matrix Globe (centered cx=775, cy=228, r=132, tilted 23.5°)
+    # No hard outer circle border; circular silhouette formed naturally by 3D foreshortening
     gcx, gcy, gr = 775.0, 228.0, 132.0
-    tile_w = 288.0  # seamless wrap width
+    n_frames = 30  # 12 deg steps over 20s
+    key_times = ";".join(f"{i / n_frames:.3f}" for i in range(n_frames + 1))
 
-    front_dots: List[str] = []
-    back_dots: List[str] = []
+    globe_points: List[Tuple[float, float, bool]] = []
+    lat_bands = [
+        (-75, 8, False),
+        (-60, 14, False),
+        (-40, 20, False),
+        (-20, 26, False),
+        (0, 32, True),
+        (20, 26, False),
+        (40, 20, False),
+        (60, 14, False),
+        (75, 8, False),
+    ]
+    for lat, count, is_eq in lat_bands:
+        for i in range(count):
+            globe_points.append((float(lat), (360.0 * i) / count, is_eq))
 
-    latitudes = [-68, -48, -28, -10, 10, 28, 48, 68]
-    # Add equator at 0 deg explicitly for rich horizon
-    all_lats = [-68, -48, -28, -10, 0, 10, 28, 48, 68]
-    for lat in all_lats:
-        lat_rad = math.radians(lat)
-        # Curved latitude position across 23.5 deg tilted sphere
-        # Base y offset on sphere
-        y_base = gcy - gr * math.sin(lat_rad) * 0.94
-        row_span = max(0.28, math.cos(lat_rad))
-        n_cols = max(8, round(18 * row_span))
-        step_x = tile_w / n_cols
-        is_eq = (lat == 0)
+    for m in range(12):
+        lon = m * 30.0
+        for lat in (-70, -50, -30, -10, 10, 30, 50, 70):
+            globe_points.append((float(lat), lon, False))
 
-        for tile in (0, 1, 2):
-            for c in range(n_cols):
-                px = (gcx - tile_w) + tile * tile_w + c * step_x
-                # Subtle sinusoidal tilt curvature along 23.5 deg axis
-                phase = 2.0 * math.pi * (c / n_cols)
-                py = y_base + 11.0 * math.cos(lat_rad) * math.sin(phase)
-                front_r = 1.65 if is_eq else 1.35
-                front_op = 0.85 if is_eq else 0.72
-                front_dots.append(
-                    f'      <circle cx="{px:.1f}" cy="{py:.1f}" r="{front_r}" fill="#e6edf3" opacity="{front_op}" />'
-                )
+    # Phase so Nagpur (79.09 E) starts prominently on the front-right hemisphere at t=0
+    base_lon_offset = -62.0
 
-                # Back hemisphere shifted vertically for translucent depth
-                py_back = y_base - 11.0 * math.cos(lat_rad) * math.sin(phase)
-                back_dots.append(
-                    f'      <circle cx="{px:.1f}" cy="{py_back:.1f}" r="1.0" fill="#484f58" opacity="0.34" />'
-                )
+    animated_dots: List[str] = []
+    for lat, lon, is_eq in globe_points:
+        cxs, cys, ops, rs = [], [], [], []
+        for f in range(n_frames + 1):
+            cur_lon = lon + base_lon_offset + (360.0 * f / n_frames)
+            px, py, z = project_3d(lat, cur_lon, gcx, gcy, gr)
+            cxs.append(f"{px:.1f}")
+            cys.append(f"{py:.1f}")
+            if z >= 0:
+                op = 0.28 + 0.62 * (z ** 0.85)  # 0.28..0.90
+                rad = (1.15 if is_eq else 0.95) + (1.05 if is_eq else 1.00) * (z ** 0.8)  # up to 2.2px
+            else:
+                op = 0.12 + 0.16 * (1.0 + z)  # 0.12..0.28
+                rad = 0.60 + 0.35 * (1.0 + z)  # 0.60..0.95
+            ops.append(f"{op:.2f}")
+            rs.append(f"{rad:.2f}")
 
-    # Vertical meridian dot arcs on front & back strips
-    for tile in (0, 1, 2):
-        for m in range(6):
-            base_x = (gcx - tile_w) + tile * tile_w + m * (tile_w / 6.0)
-            for lat_step in range(-72, 73, 12):
-                lr = math.radians(lat_step)
-                py = gcy - gr * math.sin(lr) * 0.94
-                px_f = base_x + 12.0 * math.sin(lr)
-                px_b = base_x - 12.0 * math.sin(lr)
-                front_dots.append(
-                    f'      <circle cx="{px_f:.1f}" cy="{py:.1f}" r="1.2" fill="#e6edf3" opacity="0.58" />'
-                )
-                back_dots.append(
-                    f'      <circle cx="{px_b:.1f}" cy="{py:.1f}" r="0.9" fill="#484f58" opacity="0.24" />'
-                )
+        animated_dots.append(
+            f'      <circle cx="{cxs[0]}" cy="{cys[0]}" r="{rs[0]}" fill="#ffffff" opacity="{ops[0]}">\n'
+            f'        <animate attributeName="cx" values="{";".join(cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
+            f'        <animate attributeName="cy" values="{";".join(cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
+            f'        <animate attributeName="opacity" values="{";".join(ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
+            f'        <animate attributeName="r" values="{";".join(rs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
+            f"      </circle>"
+        )
+
+    # Coral-orange Nagpur marker (21.15° N, 79.09° E) tracking 3D rotation
+    ind_cxs, ind_cys, ind_ops, ring_ops, glow_ops = [], [], [], [], []
+    for f in range(n_frames + 1):
+        cur_lon = 79.09 + base_lon_offset + (360.0 * f / n_frames)
+        px, py, z = project_3d(21.15, cur_lon, gcx, gcy, gr)
+        ind_cxs.append(f"{px:.1f}")
+        ind_cys.append(f"{py:.1f}")
+        if z >= 0.0:
+            vis = max(0.0, min(1.0, z / 0.25))
+            ind_ops.append(f"{0.35 + 0.65 * vis:.2f}")
+            ring_ops.append(f"{0.18 + 0.42 * vis:.2f}")
+            glow_ops.append(f"{0.20 + 0.80 * vis:.2f}")
+        else:
+            ind_ops.append("0.14")
+            ring_ops.append("0.06")
+            glow_ops.append("0.05")
 
     # 3. 4-Column Odometer Metric Strip (y=445..558)
     # Column definitions: (col_x, div_x, label, main_strip, sub_text, delay)
@@ -400,7 +418,6 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
         [
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" role="img" aria-label="Jhanavi Shukla — Systems &amp; AI/ML">',
             "  <defs>",
-            '    <clipPath id="globe-clip"><circle cx="775" cy="228" r="132" /></clipPath>',
             '    <radialGradient id="nagpur-glow" cx="50%" cy="50%" r="50%">',
             '      <stop offset="0%" stop-color="#F35627" stop-opacity="0.55" />',
             '      <stop offset="100%" stop-color="#F35627" stop-opacity="0" />',
@@ -422,17 +439,9 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "      0% { opacity: 0; }",
             "      100% { opacity: 1; }",
             "    }",
-            "    @keyframes orbitFront {",
-            f"      0% {{ transform: translateX(0px); }}",
-            f"      100% {{ transform: translateX(-{tile_w:.0f}px); }}",
-            "    }",
-            "    @keyframes orbitBack {",
-            f"      0% {{ transform: translateX(-{tile_w:.0f}px); }}",
-            f"      100% {{ transform: translateX(0px); }}",
-            "    }",
             "    @keyframes pulseRing {",
-            "      0%, 100% { transform: scale(0.92); opacity: 0.65; }",
-            "      50% { transform: scale(1.12); opacity: 0.25; }",
+            "      0%, 100% { transform: scale(0.92); }",
+            "      50% { transform: scale(1.10); }",
             "    }",
             "    @keyframes odoRoll {",
             "      0% { transform: translateY(0px); }",
@@ -460,12 +469,6 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "    .bio-fade {",
             "      opacity: 0;",
             "      animation: fadeUp 0.8s ease-out both;",
-            "    }",
-            "    .globe-front {",
-            "      animation: orbitFront 18s linear infinite;",
-            "    }",
-            "    .globe-back {",
-            "      animation: orbitBack 18s linear infinite;",
             "    }",
             "    .nagpur-ring {",
             "      transform-box: fill-box;",
@@ -495,21 +498,27 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "  </g>",
             f'  <path class="tagline-fade" d="{tagline_d}" fill="#8b949e" />',
             "",
-            "  <!-- Right Column: CSS 3D Rotating Dot-Matrix Globe -->",
-            '  <circle cx="775" cy="228" r="132" fill="#0d1117" stroke="#21262d" stroke-width="1" />',
-            '  <g clip-path="url(#globe-clip)">',
-            '    <g class="globe-back">',
-            *back_dots,
-            "    </g>",
-            '    <g class="globe-front">',
-            *front_dots,
-            "    </g>",
+            "  <!-- Right Column: True 3D Rotating Dot-Matrix Globe (23.5° Tilt) -->",
+            '  <g id="globe-dots">',
+            *animated_dots,
             "  </g>",
             "",
             "  <!-- Glowing Vermillion-Orange Nagpur Location Marker (21.15° N, 79.09° E) -->",
-            '  <circle cx="808" cy="206" r="18" fill="url(#nagpur-glow)" />',
-            '  <circle class="nagpur-ring" cx="808" cy="206" r="21" fill="none" stroke="#F35627" stroke-width="1.2" />',
-            '  <circle cx="808" cy="206" r="5" fill="#F35627" />',
+            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="18" fill="url(#nagpur-glow)" opacity="{glow_ops[0]}">',
+            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            f'    <animate attributeName="opacity" values="{";".join(glow_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            "  </circle>",
+            f'  <circle class="nagpur-ring" cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="22" fill="none" stroke="#F35627" stroke-width="1.2" opacity="{ring_ops[0]}">',
+            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            f'    <animate attributeName="opacity" values="{";".join(ring_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            "  </circle>",
+            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="5" fill="#F35627" opacity="{ind_ops[0]}">',
+            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            f'    <animate attributeName="opacity" values="{";".join(ind_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
+            "  </circle>",
             "",
             f'  <text class="fade-in" style="animation-delay:0.8s" x="775" y="394" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e" xml:space="preserve">21.15° N  79.09° E  INDIA</text>',
             "",
