@@ -4,12 +4,39 @@
 Second-year Computer Science & Engineering student at Ramdeobaba University, Nagpur. Learning to build backend systems and applied AI from the ground up—focused on clean logic, data structures, and projects that work.
 
 <img src="./assets/record.svg" alt="Record" width="100%" />
-<img src="./assets/signal.svg" alt="Signal" width="100%" />
+<img src="./assets/snake-header.svg" alt="(02) Signal — Contribution Snake" width="100%" />
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jhanavishukla/jhanavishukla/output/github-contribution-grid-snake-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/jhanavishukla/jhanavishukla/output/github-contribution-grid-snake.svg" />
+    <img alt="GitHub Contribution Snake" src="https://raw.githubusercontent.com/jhanavishukla/jhanavishukla/output/github-contribution-grid-snake-dark.svg" width="100%" />
+  </picture>
+</div>
+<img src="./assets/stack-header.svg" alt="(03) Stack &amp; Elsewhere" width="100%" />
 
-### (03) STACK & ELSEWHERE
+| Category | Technologies |
+| :--- | :--- |
+| **Languages** | ![Java](https://img.shields.io/badge/Java-161B22?style=flat-square&logo=openjdk&logoColor=F0F6FC) ![Python](https://img.shields.io/badge/Python-161B22?style=flat-square&logo=python&logoColor=F0F6FC) ![C](https://img.shields.io/badge/C-161B22?style=flat-square&logo=c&logoColor=F0F6FC) ![JavaScript](https://img.shields.io/badge/JavaScript-161B22?style=flat-square&logo=javascript&logoColor=F0F6FC) |
+| **Backend & Tooling** | ![FastAPI](https://img.shields.io/badge/FastAPI_(learning)-161B22?style=flat-square&logo=fastapi&logoColor=F2542D) ![Databases](https://img.shields.io/badge/Databases-161B22?style=flat-square&logo=postgresql&logoColor=F0F6FC) ![Git](https://img.shields.io/badge/Git-161B22?style=flat-square&logo=git&logoColor=F0F6FC) ![GitHub](https://img.shields.io/badge/GitHub-161B22?style=flat-square&logo=github&logoColor=F0F6FC) |
+| **Web & Frontend** | ![React](https://img.shields.io/badge/React-161B22?style=flat-square&logo=react&logoColor=F0F6FC) ![HTML5](https://img.shields.io/badge/HTML5-161B22?style=flat-square&logo=html5&logoColor=F0F6FC) ![CSS3](https://img.shields.io/badge/CSS3-161B22?style=flat-square&logo=css&logoColor=F0F6FC) |
+| **Core CS** | ![DSA](https://img.shields.io/badge/Data_Structures_%26_Algorithms-161B22?style=flat-square) |
 
-**Stack** — `Java` · `Python` · `C` · `JavaScript` · `FastAPI (learning)` · `React` · `HTML5` · `CSS3` · `Data Structures & Algorithms` · `Git` · `GitHub`
+| Selected Work | Focus | Stack | Repository |
+| :--- | :--- | :--- | :---: |
+| **JHANAVI.EXE** | Interactive personal developer universe & portfolio system | `React` · `Vite` · `JavaScript` · `CSS` | [View ↗](https://github.com/jhanavishukla/jhanavi-developer-universe) |
+| **QR Code Generator** | Dynamic scannable QR code utility from text, URLs & payloads | `HTML` · `CSS` · `JavaScript` | [View ↗](https://github.com/jhanavishukla/qr-code-generator) |
+| **Nexcent Landing Page** | Responsive landing page interface with structured UI layouts | `HTML` · `CSS` | [View ↗](https://github.com/jhanavishukla/nexcent-landing-page) |
 
-**Selected Work** — [JHANAVI.EXE ↗](https://github.com/jhanavishukla/jhanavi-developer-universe) · [QR Code Generator ↗](https://github.com/jhanavishukla/qr-code-generator) · [Nexcent Landing Page ↗](https://github.com/jhanavishukla/nexcent-landing-page)
-
-**Elsewhere** — [GitHub ↗](https://github.com/jhanavishukla) · [LinkedIn ↗](https://www.linkedin.com/in/your-profile) · [Email ↗](mailto:your.email@example.com)
+<div align="center">
+  <a href="https://github.com/jhanavishukla">
+    <img src="./assets/link-github.svg" height="30" alt="GitHub" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://www.linkedin.com/in/your-profile">
+    <img src="./assets/link-linkedin.svg" height="30" alt="LinkedIn" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="mailto:your.email@example.com">
+    <img src="./assets/link-email.svg" height="30" alt="Email" />
+  </a>
+</div>

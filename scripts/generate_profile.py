@@ -510,6 +510,38 @@ def build_signal_svg() -> str:
     return "\n".join(lines)
 
 
+def build_section_header_svg(
+    index: str, title: str, right_label: str, aria_label: str
+) -> str:
+    """Build a seamless 1000x52 section header SVG matching (01) RECORD."""
+    return "\n".join(
+        [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 52" width="1000" height="52" role="img" aria-label="{aria_label}">',
+            '  <rect x="0" y="0" width="1000" height="52" fill="#0D1117" />',
+            f'  <text x="0" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F2542D">{index}</text>',
+            f'  <text x="42" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">{title}</text>',
+            f'  <text x="1000" y="30" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">{right_label}</text>',
+            '  <line x1="0" y1="48" x2="1000" y2="48" stroke="#21262D" stroke-width="1" />',
+            "</svg>",
+            "",
+        ]
+    )
+
+
+def build_elsewhere_pill_svg(label: str, width: int, dot_color: str = "#F2542D") -> str:
+    """Build a minimal dark editorial link pill SVG for the Elsewhere footer."""
+    return "\n".join(
+        [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 30" width="{width}" height="30" role="img" aria-label="{label}">',
+            f'  <rect x="0.5" y="0.5" width="{width - 1}" height="29" rx="6" ry="6" fill="#161B22" stroke="#21262D" stroke-width="1" />',
+            f'  <circle cx="15" cy="15" r="3" fill="{dot_color}" />',
+            f'  <text x="27" y="19" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="1.8" fill="#E6EDF3">{label} ↗</text>',
+            "</svg>",
+            "",
+        ]
+    )
+
+
 def main() -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     fonts = ensure_fonts()
@@ -521,6 +553,15 @@ def main() -> None:
         "metrics.svg": build_metrics_svg(reg),
         "record.svg": build_record_svg(reg, ita),
         "signal.svg": build_signal_svg(),
+        "snake-header.svg": build_section_header_svg(
+            "(02)", "SIGNAL  ·  CONTRIBUTION SNAKE", "LIVE GRAPH  •  DAILY SYNC", "Signal"
+        ),
+        "stack-header.svg": build_section_header_svg(
+            "(03)", "STACK &amp; ELSEWHERE", "TOOLS  •  PROJECTS  •  CONNECT", "Stack and Elsewhere"
+        ),
+        "link-github.svg": build_elsewhere_pill_svg("GITHUB", 104),
+        "link-linkedin.svg": build_elsewhere_pill_svg("LINKEDIN", 120, "#8B949E"),
+        "link-email.svg": build_elsewhere_pill_svg("EMAIL", 96, "#8B949E"),
     }
 
     for fname, content in outputs.items():
