@@ -1,8 +1,4 @@
-<img src="./assets/hero.svg" alt="Jhanavi Shukla" width="100%" />
-<img src="./assets/metrics.svg" alt="Highlights" width="100%" />
-
-Second-year Computer Science & Engineering student at Ramdeobaba University, Nagpur. Learning to build backend systems and applied AI from the ground up—focused on clean logic, data structures, and projects that work.
-
+<img src="./assets/hero.svg" alt="Jhanavi Shukla — Systems &amp; AI/ML" width="100%" />
 <img src="./assets/record.svg" alt="Record" width="100%" />
 <img src="./assets/snake-header.svg" alt="(02) Signal — Contribution Snake" width="100%" />
 <div align="center">

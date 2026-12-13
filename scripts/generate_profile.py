@@ -173,6 +173,44 @@ class VectorTextRenderer:
 
         return pen.getCommands(), (cursor_x - x)
 
+    def text_to_char_paths(
+        self,
+        text: str,
+        x: float,
+        y: float,
+        font_size: float,
+        tracking: float = 0.0,
+        scale_x: float = 1.0,
+    ) -> Tuple[List[str], float]:
+        """Return ([per_char_svg_path_d], total_width_px) for calligraphy stroke animation."""
+        scale_y = font_size / self.upm
+        scale_x_abs = scale_y * scale_x
+        paths: List[str] = []
+        cursor_x = x
+        prev_glyph: Optional[str] = None
+
+        for idx, ch in enumerate(text):
+            gname = self.cmap.get(ord(ch), ".notdef")
+            if prev_glyph is not None:
+                cursor_x += self.kern_pairs.get((prev_glyph, gname), 0) * scale_x_abs
+
+            if ch != " ":
+                pen = SVGPathPen(self.glyph_set)
+                glyph = self.glyph_set[gname]
+                tpen = TransformPen(pen, (scale_x_abs, 0, 0, -scale_y, cursor_x, y))
+                glyph.draw(tpen)
+                cmd = pen.getCommands()
+                if cmd:
+                    paths.append(cmd)
+
+            adv_w, _ = self.hmtx[gname]
+            cursor_x += adv_w * scale_x_abs
+            if idx < len(text) - 1:
+                cursor_x += tracking
+            prev_glyph = gname
+
+        return paths, (cursor_x - x)
+
 
 def project_3d(
     lat_deg: float,
@@ -203,122 +241,284 @@ def project_3d(
 
 
 def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
-    """Build seamless assets/hero.svg (viewBox='0 0 1000 430')."""
-    name1_d, name1_w = reg.text_to_path(
-        "Jhanavi", x=0, y=208, font_size=130, tracking=-1.5, scale_x=1.21
+    """Build animated editorial assets/hero.svg (viewBox='0 0 1000 660') with pure CSS."""
+    # 1. Per-character calligraphy stroke-draw paths for "Jhanavi" and "Shukla"
+    name1_chars, _ = reg.text_to_char_paths(
+        "Jhanavi", x=48, y=206, font_size=132, tracking=-1.5, scale_x=1.18
     )
-    name2_d, name2_w = ita.text_to_path(
-        "Shukla", x=2, y=312, font_size=130, tracking=-1.5, scale_x=1.21
+    name2_chars, _ = ita.text_to_char_paths(
+        "Shukla", x=50, y=318, font_size=132, tracking=-1.5, scale_x=1.18
     )
     tagline_d, _ = ita.text_to_path(
-        "Learning to build systems that scale.", x=2, y=395, font_size=25, tracking=0.2
+        "Learning to build systems that scale.", x=50, y=376, font_size=23, tracking=0.2
     )
 
-    cx, cy, r = 825.0, 215.0, 132.0
-    n_frames = 30  # 12 deg steps over 20s
-    key_times = ";".join(f"{i / n_frames:.3f}" for i in range(n_frames + 1))
-
-    # ~260 spherical grid points along latitude parallels & meridians
-    globe_points: List[Tuple[float, float, bool]] = []
-    lat_bands = [
-        (-75, 8, False),
-        (-60, 14, False),
-        (-40, 20, False),
-        (-20, 26, False),
-        (0, 32, True),
-        (20, 26, False),
-        (40, 20, False),
-        (60, 14, False),
-        (75, 8, False),
-    ]
-    for lat, count, is_eq in lat_bands:
-        for i in range(count):
-            globe_points.append((float(lat), (360.0 * i) / count, is_eq))
-
-    for m in range(12):
-        lon = m * 30.0
-        for lat in (-70, -50, -30, -10, 10, 30, 50, 70):
-            globe_points.append((float(lat), lon, False))
-
-    # Phase so Nagpur (79.09 E) starts cleanly on the front-right hemisphere at t=0
-    base_lon_offset = -62.0
-
-    animated_dots: List[str] = []
-    for lat, lon, is_eq in globe_points:
-        cxs, cys, ops, rs = [], [], [], []
-        for f in range(n_frames + 1):
-            cur_lon = lon + base_lon_offset + (360.0 * f / n_frames)
-            px, py, z = project_3d(lat, cur_lon, cx, cy, r)
-            cxs.append(f"{px:.1f}")
-            cys.append(f"{py:.1f}")
-            if z >= 0:
-                op = 0.24 + 0.68 * (z ** 0.85)
-                rad = (1.65 if is_eq else 1.35) + 0.35 * z
-            else:
-                op = 0.08 + 0.14 * (1.0 + z)
-                rad = 0.75 + 0.20 * (1.0 + z)
-            ops.append(f"{op:.2f}")
-            rs.append(f"{rad:.2f}")
-
-        animated_dots.append(
-            f'    <circle cx="{cxs[0]}" cy="{cys[0]}" r="{rs[0]}" fill="#E6EDF3" opacity="{ops[0]}">\n'
-            f'      <animate attributeName="cx" values="{";".join(cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f'      <animate attributeName="cy" values="{";".join(cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f'      <animate attributeName="opacity" values="{";".join(ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f'      <animate attributeName="r" values="{";".join(rs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f"    </circle>"
+    char_paths_svg: List[str] = []
+    for idx, d in enumerate(name1_chars):
+        delay = idx * 0.035
+        char_paths_svg.append(
+            f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
+        )
+    for idx, d in enumerate(name2_chars):
+        delay = 0.14 + idx * 0.035
+        char_paths_svg.append(
+            f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
         )
 
-    # Coral-orange Nagpur marker (21.15° N, 79.09° E)
-    ind_cxs, ind_cys, ind_ops, ring_ops = [], [], [], []
-    for f in range(n_frames + 1):
-        cur_lon = 79.09 + base_lon_offset + (360.0 * f / n_frames)
-        px, py, z = project_3d(21.15, cur_lon, cx, cy, r)
-        ind_cxs.append(f"{px:.1f}")
-        ind_cys.append(f"{py:.1f}")
-        if z >= 0.0:
-            vis = max(0.0, min(1.0, z / 0.25))
-            ind_ops.append(f"{0.35 + 0.65 * vis:.2f}")
-            ring_ops.append(f"{0.18 + 0.82 * vis:.2f}")
+    # 2. CSS @keyframes 3D Dot-Matrix Globe (centered cx=775, cy=228, r=132)
+    # Two counter-translating tiled latitude/longitude dot strips clipped inside circle r=132
+    gcx, gcy, gr = 775.0, 228.0, 132.0
+    tile_w = 288.0  # seamless wrap width
+
+    front_dots: List[str] = []
+    back_dots: List[str] = []
+
+    latitudes = [-68, -48, -28, -10, 10, 28, 48, 68]
+    # Add equator at 0 deg explicitly for rich horizon
+    all_lats = [-68, -48, -28, -10, 0, 10, 28, 48, 68]
+    for lat in all_lats:
+        lat_rad = math.radians(lat)
+        # Curved latitude position across 23.5 deg tilted sphere
+        # Base y offset on sphere
+        y_base = gcy - gr * math.sin(lat_rad) * 0.94
+        row_span = max(0.28, math.cos(lat_rad))
+        n_cols = max(8, round(18 * row_span))
+        step_x = tile_w / n_cols
+        is_eq = (lat == 0)
+
+        for tile in (0, 1, 2):
+            for c in range(n_cols):
+                px = (gcx - tile_w) + tile * tile_w + c * step_x
+                # Subtle sinusoidal tilt curvature along 23.5 deg axis
+                phase = 2.0 * math.pi * (c / n_cols)
+                py = y_base + 11.0 * math.cos(lat_rad) * math.sin(phase)
+                front_r = 1.65 if is_eq else 1.35
+                front_op = 0.85 if is_eq else 0.72
+                front_dots.append(
+                    f'      <circle cx="{px:.1f}" cy="{py:.1f}" r="{front_r}" fill="#e6edf3" opacity="{front_op}" />'
+                )
+
+                # Back hemisphere shifted vertically for translucent depth
+                py_back = y_base - 11.0 * math.cos(lat_rad) * math.sin(phase)
+                back_dots.append(
+                    f'      <circle cx="{px:.1f}" cy="{py_back:.1f}" r="1.0" fill="#484f58" opacity="0.34" />'
+                )
+
+    # Vertical meridian dot arcs on front & back strips
+    for tile in (0, 1, 2):
+        for m in range(6):
+            base_x = (gcx - tile_w) + tile * tile_w + m * (tile_w / 6.0)
+            for lat_step in range(-72, 73, 12):
+                lr = math.radians(lat_step)
+                py = gcy - gr * math.sin(lr) * 0.94
+                px_f = base_x + 12.0 * math.sin(lr)
+                px_b = base_x - 12.0 * math.sin(lr)
+                front_dots.append(
+                    f'      <circle cx="{px_f:.1f}" cy="{py:.1f}" r="1.2" fill="#e6edf3" opacity="0.58" />'
+                )
+                back_dots.append(
+                    f'      <circle cx="{px_b:.1f}" cy="{py:.1f}" r="0.9" fill="#484f58" opacity="0.24" />'
+                )
+
+    # 3. 4-Column Odometer Metric Strip (y=445..558)
+    # Column definitions: (col_x, div_x, label, main_strip, sub_text, delay)
+    metric_cols = [
+        (48.0, None, "HACKATHON", ["01", "RBU", "SIH"], "Qualifier", "0.4s", "odo-roll-3"),
+        (282.0, 250.0, "COMMUNITY", ["DEV", "CLD", "AWS"], "Builder", "0.5s", "odo-roll-3"),
+        (532.0, 500.0, "FOCUS", ["API", "ML", "Backend"], "& AI", "0.6s", "odo-roll-3"),
+        (782.0, 750.0, "B.TECH CSE", ["0", "1", "2"], "nd", "0.7s", "odo-roll-digit"),
+    ]
+
+    metrics_svg: List[str] = [
+        '  <line x1="0" y1="445" x2="1000" y2="445" stroke="#21262d" stroke-width="1" />',
+        '  <line x1="0" y1="558" x2="1000" y2="558" stroke="#21262d" stroke-width="1" />',
+    ]
+    clip_defs: List[str] = []
+
+    for idx, (cx_col, div_x, label, strip_vals, suffix, delay, roll_cls) in enumerate(metric_cols):
+        if div_x is not None:
+            metrics_svg.append(
+                f'  <line x1="{div_x:.0f}" y1="445" x2="{div_x:.0f}" y2="558" stroke="#21262d" stroke-width="1" />'
+            )
+
+        # Micro-label
+        metrics_svg.append(
+            f'  <text class="fade-in" style="animation-delay:{delay}" x="{cx_col:.0f}" y="476" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e">{label}</text>'
+        )
+
+        # Odometer clip box for large serif value (y=486..534, baseline y=522)
+        clip_id = f"odo-clip-{idx}"
+        clip_defs.append(
+            f'    <clipPath id="{clip_id}"><rect x="{cx_col - 2:.0f}" y="484" width="210" height="48" /></clipPath>'
+        )
+
+        step_h = 46.0
+        # Build vertical odometer strip: final item sits at baseline y=522, earlier items at +step_h, +2*step_h
+        # Wait: rolling UPWARD means start shifted DOWN (+2*step_h) and translateY -> 0!
+        strip_paths: List[str] = []
+        n_items = len(strip_vals)
+        for s_idx, sval in enumerate(strip_vals):
+            # s_idx = 0 is top of scroll (2*step_h below when starting at +92px, wait:
+            # if final item is at y=522, and start is translateY(-92px) or translateY(+92px):
+            # When translateY starts at +92px and ends at 0px, items at y=522 + 0, 522 - 46, 522 - 92
+            # scroll UPWARD into the window! Let's place final value at y=522, intermediate at 522+46=568, start at 522+92=614,
+            # and animate translateY(0 -> -92px) OR place start at 522, intermediate at 568, final at 614 and end at translateY(-92px)!
+            # Actually: start at translateY(+92px) with final value at y=522, prev at 476, first at 430 -> moving +92 -> 0 pushes items DOWN.
+            # Moving UPWARD like an odometer: put first item at y=522, mid at y=568, FINAL item at y=614, and animate translateY(0px) -> translateY(-92px)!
+            item_y = 522.0 + s_idx * step_h
+            val_d, _ = reg.text_to_path(sval, x=cx_col, y=item_y, font_size=36.0, tracking=-0.2)
+            strip_paths.append(f'        <path d="{val_d}" fill="#ffffff" />')
+
+        if idx < 3:
+            # Subtitle/badge right next to final value (e.g. SIH Qualifier, AWS Builder, Backend & AI)
+            final_w = reg.measure_width(strip_vals[-1], 36.0, -0.2)
+            sub_d, _ = ita.text_to_path(
+                suffix, x=cx_col + final_w + 8.0, y=522.0 + (n_items - 1) * step_h, font_size=22.0, tracking=0.0
+            )
+            strip_paths.append(f'        <path d="{sub_d}" fill="#8b949e" />')
         else:
-            ind_ops.append("0.14")
-            ring_ops.append("0.06")
+            # Column 4: "2" rolls up vertically (0 -> 1 -> 2), paired with "nd" and rolling "'25 -> '26 -> '27"
+            w_two = reg.measure_width("2", 36.0, -0.2)
+            nd_d, w_nd = reg.text_to_path(
+                "nd", x=cx_col + w_two + 1.0, y=522.0 + (n_items - 1) * step_h, font_size=24.0, tracking=0.0
+            )
+            strip_paths.append(f'        <path d="{nd_d}" fill="#ffffff" />')
+            for yr_idx, yr_lbl in enumerate(("Year · '25", "Year · '26", "Year · '27")):
+                yr_y = 522.0 + yr_idx * step_h
+                yr_d, _ = ita.text_to_path(
+                    yr_lbl, x=cx_col + w_two + w_nd + 10.0, y=yr_y, font_size=22.0, tracking=0.0
+                )
+                strip_paths.append(f'        <path d="{yr_d}" fill="#8b949e" />')
+
+        metrics_svg.append(f'  <g clip-path="url(#{clip_id})">')
+        metrics_svg.append(f'    <g class="{roll_cls}" style="animation-delay:{delay}">')
+        metrics_svg.extend(strip_paths)
+        metrics_svg.append("    </g>")
+        metrics_svg.append("  </g>")
 
     return "\n".join(
         [
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" width="1000" height="430" role="img" aria-label="Jhanavi Shukla">',
-            '  <rect x="0" y="0" width="1000" height="430" fill="#0D1117" />',
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" role="img" aria-label="Jhanavi Shukla — Systems &amp; AI/ML">',
+            "  <defs>",
+            '    <clipPath id="globe-clip"><circle cx="775" cy="228" r="132" /></clipPath>',
+            '    <radialGradient id="nagpur-glow" cx="50%" cy="50%" r="50%">',
+            '      <stop offset="0%" stop-color="#F35627" stop-opacity="0.55" />',
+            '      <stop offset="100%" stop-color="#F35627" stop-opacity="0" />',
+            "    </radialGradient>",
+            *clip_defs,
+            "  </defs>",
+            "",
+            "  <style>",
+            "    @keyframes strokeDraw {",
+            "      0% { stroke-dashoffset: 1000; fill-opacity: 0; stroke-opacity: 1; }",
+            "      61% { stroke-dashoffset: 0; fill-opacity: 0; stroke-opacity: 1; }",
+            "      100% { stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0.15; }",
+            "    }",
+            "    @keyframes fadeUp {",
+            "      0% { opacity: 0; transform: translateY(8px); }",
+            "      100% { opacity: 1; transform: translateY(0); }",
+            "    }",
+            "    @keyframes fadeIn {",
+            "      0% { opacity: 0; }",
+            "      100% { opacity: 1; }",
+            "    }",
+            "    @keyframes orbitFront {",
+            f"      0% {{ transform: translateX(0px); }}",
+            f"      100% {{ transform: translateX(-{tile_w:.0f}px); }}",
+            "    }",
+            "    @keyframes orbitBack {",
+            f"      0% {{ transform: translateX(-{tile_w:.0f}px); }}",
+            f"      100% {{ transform: translateX(0px); }}",
+            "    }",
+            "    @keyframes pulseRing {",
+            "      0%, 100% { transform: scale(0.92); opacity: 0.65; }",
+            "      50% { transform: scale(1.12); opacity: 0.25; }",
+            "    }",
+            "    @keyframes odoRoll {",
+            "      0% { transform: translateY(0px); }",
+            "      100% { transform: translateY(-92px); }",
+            "    }",
+            "    .hero-stroke {",
+            "      fill: #ffffff;",
+            "      stroke: #ffffff;",
+            "      stroke-width: 1.2;",
+            "      stroke-linecap: round;",
+            "      stroke-linejoin: round;",
+            "      stroke-dasharray: 1000;",
+            "      stroke-dashoffset: 1000;",
+            "      fill-opacity: 0;",
+            "      animation: strokeDraw 1.8s ease-out both;",
+            "    }",
+            "    .tagline-fade {",
+            "      opacity: 0;",
+            "      animation: fadeUp 0.7s ease-out 1.2s both;",
+            "    }",
+            "    .fade-in {",
+            "      opacity: 0;",
+            "      animation: fadeIn 0.7s ease-out both;",
+            "    }",
+            "    .bio-fade {",
+            "      opacity: 0;",
+            "      animation: fadeUp 0.8s ease-out both;",
+            "    }",
+            "    .globe-front {",
+            "      animation: orbitFront 18s linear infinite;",
+            "    }",
+            "    .globe-back {",
+            "      animation: orbitBack 18s linear infinite;",
+            "    }",
+            "    .nagpur-ring {",
+            "      transform-box: fill-box;",
+            "      transform-origin: center;",
+            "      animation: pulseRing 3s ease-in-out infinite;",
+            "    }",
+            "    .odo-roll-3 {",
+            "      animation: odoRoll 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;",
+            "    }",
+            "    .odo-roll-digit {",
+            "      animation: odoRoll 1.15s cubic-bezier(0.16, 1, 0.3, 1) both;",
+            "    }",
+            "  </style>",
+            "",
+            "  <!-- Card Container -->",
+            '  <rect x="0.5" y="0.5" width="999" height="659" rx="12" ry="12" fill="#0d1117" stroke="#21262d" stroke-width="1" />',
             "",
             "  <!-- Top Metadata Bar -->",
-            f'  <text x="0" y="32" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E" xml:space="preserve">BACKEND &amp; AI/ML&#160;&#160;&#160;/&#160;&#160;&#160;RAMDEOBABA UNIVERSITY</text>',
-            '  <circle cx="760" cy="28" r="4" fill="#F35627" />',
-            f'  <text x="1000" y="32" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">AWS STUDENT BUILDER GROUP</text>',
-            '  <line x1="0" y1="54" x2="1000" y2="54" stroke="#21262D" stroke-width="1" />',
+            f'  <text class="fade-in" style="animation-delay:0.2s" x="48" y="36" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.2" fill="#8b949e">SYSTEMS &amp; AI/ML · RAMDEOBABA UNIVERSITY</text>',
+            '  <circle class="fade-in" style="animation-delay:0.3s" cx="721" cy="32" r="4" fill="#F35627" />',
+            f'  <text class="fade-in" style="animation-delay:0.3s" x="952" y="36" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.2" fill="#8b949e">AWS STUDENT BUILDER GROUP</text>',
+            '  <line x1="1" y1="58" x2="999" y2="58" stroke="#21262d" stroke-width="1" />',
             "",
-            "  <!-- Left Column: Instrument Serif Vector Outlines -->",
-            f'  <path d="{name1_d}" fill="#F0F6FC" />',
-            f'  <path d="{name2_d}" fill="#F0F6FC" />',
-            f'  <path d="{tagline_d}" fill="#8B949E" />',
+            "  <!-- Left Column: Vector Calligraphy Display Name + Tagline -->",
+            '  <g id="hero-name">',
+            *char_paths_svg,
+            "  </g>",
+            f'  <path class="tagline-fade" d="{tagline_d}" fill="#8b949e" />',
             "",
-            "  <!-- Right Column: 3D Rotating Dotted Globe (23.5° Tilt, SMIL) -->",
-            '  <g id="globe-dots">',
-            *animated_dots,
+            "  <!-- Right Column: CSS 3D Rotating Dot-Matrix Globe -->",
+            '  <circle cx="775" cy="228" r="132" fill="#0d1117" stroke="#21262d" stroke-width="1" />',
+            '  <g clip-path="url(#globe-clip)">',
+            '    <g class="globe-back">',
+            *back_dots,
+            "    </g>",
+            '    <g class="globe-front">',
+            *front_dots,
+            "    </g>",
             "  </g>",
             "",
-            "  <!-- Central India Marker (21.15° N, 79.09° E) -->",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="22" fill="none" stroke="#F35627" stroke-opacity="0.55" stroke-width="1.2" opacity="{ring_ops[0]}">',
-            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="opacity" values="{";".join(ring_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            "  </circle>",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="5" fill="#F35627" opacity="{ind_ops[0]}">',
-            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="opacity" values="{";".join(ind_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            "  </circle>",
+            "  <!-- Glowing Vermillion-Orange Nagpur Location Marker (21.15° N, 79.09° E) -->",
+            '  <circle cx="808" cy="206" r="18" fill="url(#nagpur-glow)" />',
+            '  <circle class="nagpur-ring" cx="808" cy="206" r="21" fill="none" stroke="#F35627" stroke-width="1.2" />',
+            '  <circle cx="808" cy="206" r="5" fill="#F35627" />',
             "",
-            f'  <text x="825" y="395" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.5" fill="#8B949E" xml:space="preserve">21.15° N&#160;&#160;&#160;79.09° E&#160;&#160;&#160;INDIA</text>',
-            '  <line x1="0" y1="422" x2="1000" y2="422" stroke="#21262D" stroke-width="1" />',
+            f'  <text class="fade-in" style="animation-delay:0.8s" x="775" y="394" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e" xml:space="preserve">21.15° N  79.09° E  INDIA</text>',
+            "",
+            "  <!-- 4-Column Odometer Metric Strip -->",
+            *metrics_svg,
+            "",
+            "  <!-- 2-Line Editorial Bottom Bio -->",
+            f'  <text class="bio-fade" style="animation-delay:0.8s" x="48" y="598" font-family="{SANS_FONT}" font-size="13.5" fill="#8b949e">Second-year Computer Science &amp; Engineering student at Ramdeobaba University, Nagpur.</text>',
+            f'  <text class="bio-fade" style="animation-delay:1.1s" x="48" y="622" font-family="{SANS_FONT}" font-size="13.5" fill="#8b949e">Trying to build backend systems and applied AI from the ground up—focused on clean logic, data structures, and projects that work.</text>',
             "</svg>",
             "",
         ]
