@@ -254,15 +254,20 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
     )
 
     char_paths_svg: List[str] = []
+    delay_css: List[str] = []
     for idx, d in enumerate(name1_chars):
         delay = idx * 0.035
+        delay_css.append(f"    .hs-{idx} {{ animation-delay: {delay:.3f}s; }}")
         char_paths_svg.append(
-            f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
+            f'    <path class="hero-stroke hs-{idx}" pathLength="1000" d="{d}" />'
         )
+    offset = len(name1_chars)
     for idx, d in enumerate(name2_chars):
         delay = 0.14 + idx * 0.035
+        c_idx = offset + idx
+        delay_css.append(f"    .hs-{c_idx} {{ animation-delay: {delay:.3f}s; }}")
         char_paths_svg.append(
-            f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
+            f'    <path class="hero-stroke hs-{c_idx}" pathLength="1000" d="{d}" />'
         )
 
     # 2. Structured 3D Latitude & Longitude Wireframe Dot Globe with CSS 3D Rotation
@@ -310,6 +315,12 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
         )
 
     # Pre-compute 20-step 3D orbital @keyframes per latitude parallel
+    phase_css: List[str] = []
+    for p_idx, lon in enumerate(lon_levels):
+        phase_deg = (lon - lon0_deg) % 360.0
+        delay_s = -(phase_deg / 360.0) * orbit_dur
+        phase_css.append(f"    .p{p_idx} {{ animation-delay: {delay_s:.2f}s; }}")
+
     for l_idx, lat in enumerate(lat_levels):
         kf_name = f"orbLat{l_idx}"
         kf_lines = [f"    @keyframes {kf_name} {{"]
@@ -329,13 +340,14 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             )
         kf_lines.append("    }")
         orbit_keyframes_css.append("\n".join(kf_lines))
+        orbit_keyframes_css.append(
+            f"    .l{l_idx} {{ animation-name: {kf_name}; animation-duration: {orbit_dur:.0f}s; animation-timing-function: linear; animation-iteration-count: infinite; }}"
+        )
 
-        # 24 grid intersection dots orbiting along this latitude parallel via phase-shifted delay
-        for lon in lon_levels:
-            phase_deg = (lon - lon0_deg) % 360.0
-            delay_s = -(phase_deg / 360.0) * orbit_dur
+        # 24 grid intersection dots orbiting along this latitude parallel via phase class
+        for p_idx in range(len(lon_levels)):
             orbit_dots_svg.append(
-                f'    <circle class="globe-dot" cx="0" cy="0" r="1.65" fill="#ffffff" style="animation:{kf_name} {orbit_dur:.0f}s linear {delay_s:.2f}s infinite" />'
+                f'    <circle class="globe-dot l{l_idx} p{p_idx}" cx="0" cy="0" r="1.65" fill="#ffffff" />'
             )
 
     # Fixed North & South Poles along the 22° tilted spin axis
@@ -389,7 +401,7 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
 
         # Micro-label
         metrics_svg.append(
-            f'  <text class="fade-in" style="animation-delay:{delay}" x="{cx_col:.0f}" y="476" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e">{label}</text>'
+            f'  <text class="fade-in d-{delay.replace(".", "")}" x="{cx_col:.0f}" y="476" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e">{label}</text>'
         )
 
         # Odometer clip box for large serif value (y=486..534, baseline y=522)
@@ -437,7 +449,7 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
                 strip_paths.append(f'        <path d="{yr_d}" fill="#8b949e" />')
 
         metrics_svg.append(f'  <g clip-path="url(#{clip_id})">')
-        metrics_svg.append(f'    <g class="{roll_cls}" style="animation-delay:{delay}">')
+        metrics_svg.append(f'    <g class="{roll_cls} d-{delay.replace(".", "")}">')
         metrics_svg.extend(strip_paths)
         metrics_svg.append("    </g>")
         metrics_svg.append("  </g>")
@@ -476,6 +488,16 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "      100% { transform: translateY(-92px); }",
             "    }",
             *orbit_keyframes_css,
+            *phase_css,
+            *delay_css,
+            "    .d-02s { animation-delay: 0.2s; }",
+            "    .d-03s { animation-delay: 0.3s; }",
+            "    .d-04s { animation-delay: 0.4s; }",
+            "    .d-05s { animation-delay: 0.5s; }",
+            "    .d-06s { animation-delay: 0.6s; }",
+            "    .d-07s { animation-delay: 0.7s; }",
+            "    .d-08s { animation-delay: 0.8s; }",
+            "    .d-11s { animation-delay: 1.1s; }",
             "    .hero-stroke {",
             "      fill: #ffffff;",
             "      stroke: #ffffff;",
@@ -507,8 +529,7 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "      transform-origin: 0px 0px;",
             "    }",
             "    .nagpur-ring {",
-            "      transform-box: fill-box;",
-            "      transform-origin: center;",
+            "      transform-origin: 0px 0px;",
             "      animation: pulseRing 3s ease-in-out infinite;",
             "    }",
             "    .odo-roll-3 {",
@@ -523,9 +544,9 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             '  <rect x="0.5" y="0.5" width="999" height="659" rx="12" ry="12" fill="#0d1117" stroke="#21262d" stroke-width="1" />',
             "",
             "  <!-- Top Metadata Bar -->",
-            f'  <text class="fade-in" style="animation-delay:0.2s" x="48" y="36" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.2" fill="#8b949e">SYSTEMS &amp; AI/ML · RAMDEOBABA UNIVERSITY</text>',
-            '  <circle class="fade-in" style="animation-delay:0.3s" cx="721" cy="32" r="4" fill="#F35627" />',
-            f'  <text class="fade-in" style="animation-delay:0.3s" x="952" y="36" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.2" fill="#8b949e">AWS STUDENT BUILDER GROUP</text>',
+            f'  <text class="fade-in d-02s" x="48" y="36" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.2" fill="#8b949e">SYSTEMS &amp; AI/ML · RAMDEOBABA UNIVERSITY</text>',
+            '  <circle class="fade-in d-03s" cx="721" cy="32" r="4" fill="#F35627" />',
+            f'  <text class="fade-in d-03s" x="952" y="36" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.2" fill="#8b949e">AWS STUDENT BUILDER GROUP</text>',
             '  <line x1="1" y1="58" x2="999" y2="58" stroke="#21262d" stroke-width="1" />',
             "",
             "  <!-- Left Column: Vector Calligraphy Display Name + Tagline -->",
@@ -546,14 +567,14 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "    </g>",
             "  </g>",
             "",
-            f'  <text class="fade-in" style="animation-delay:0.8s" x="775" y="394" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e" xml:space="preserve">21.15° N  79.09° E  INDIA</text>',
+            f'  <text class="fade-in d-08s" x="775" y="394" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e" xml:space="preserve">21.15° N  79.09° E  INDIA</text>',
             "",
             "  <!-- 4-Column Odometer Metric Strip -->",
             *metrics_svg,
             "",
             "  <!-- 2-Line Editorial Bottom Bio -->",
-            f'  <text class="bio-fade" style="animation-delay:0.8s" x="48" y="598" font-family="{SANS_FONT}" font-size="13.5" fill="#8b949e">Second-year Computer Science &amp; Engineering student at Ramdeobaba University, Nagpur.</text>',
-            f'  <text class="bio-fade" style="animation-delay:1.1s" x="48" y="622" font-family="{SANS_FONT}" font-size="13.5" fill="#8b949e">Trying to build backend systems and applied AI from the ground up—focused on clean logic, data structures, and projects that work.</text>',
+            f'  <text class="bio-fade d-08s" x="48" y="598" font-family="{SANS_FONT}" font-size="13.5" fill="#8b949e">Second-year Computer Science &amp; Engineering student at Ramdeobaba University, Nagpur.</text>',
+            f'  <text class="bio-fade d-11s" x="48" y="622" font-family="{SANS_FONT}" font-size="13.5" fill="#8b949e">Trying to build backend systems and applied AI from the ground up—focused on clean logic, data structures, and projects that work.</text>',
             "</svg>",
             "",
         ]

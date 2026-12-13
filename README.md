@@ -1,4 +1,4 @@
-<img src="./assets/hero.svg" alt="Jhanavi Shukla — Systems &amp; AI/ML" width="100%" />
+<img src="./assets/hero.svg?v=3" alt="Jhanavi Shukla — Systems &amp; AI/ML" width="100%" />
 <img src="./assets/record.svg" alt="Record" width="100%" />
 <img src="./assets/snake-header.svg" alt="(02) Signal — Contribution Snake" width="100%" />
 <div align="center">
