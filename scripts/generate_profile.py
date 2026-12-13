@@ -265,78 +265,74 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
         )
 
-    # 2. True 3D Spherical Dot-Matrix Globe (centered cx=775, cy=228, r=132, tilted 23.5°)
-    # No hard outer circle border; circular silhouette formed naturally by 3D foreshortening
+    # 2. Structured 3D Latitude & Longitude Wireframe Dot Globe
+    # Centered cx=775, cy=228, r=132, ~22° axial tilt showing concentric polar rings at top
+    # No solid outer border circle; natural silhouette from meridian curves & horizon dots
     gcx, gcy, gr = 775.0, 228.0, 132.0
-    n_frames = 30  # 12 deg steps over 20s
-    key_times = ";".join(f"{i / n_frames:.3f}" for i in range(n_frames + 1))
+    pitch_deg, roll_deg = 22.0, -22.0
+    lon0_deg = 107.0  # places Nagpur (21.15° N, 79.09° E) in upper-left front quadrant
 
-    globe_points: List[Tuple[float, float, bool]] = []
-    lat_bands = [
-        (-75, 8, False),
-        (-60, 14, False),
-        (-40, 20, False),
-        (-20, 26, False),
-        (0, 32, True),
-        (20, 26, False),
-        (40, 20, False),
-        (60, 14, False),
-        (75, 8, False),
-    ]
-    for lat, count, is_eq in lat_bands:
-        for i in range(count):
-            globe_points.append((float(lat), (360.0 * i) / count, is_eq))
+    wireframe_paths: List[str] = []
+    back_dots: List[str] = []
+    front_dots: List[str] = []
 
-    for m in range(12):
-        lon = m * 30.0
-        for lat in (-70, -50, -30, -10, 10, 30, 50, 70):
-            globe_points.append((float(lat), lon, False))
+    lat_levels = list(range(-75, 76, 15))  # every 15° from -75° to +75°
+    lon_levels = list(range(0, 360, 15))   # every 15° around the sphere (24 meridians)
 
-    # Phase so Nagpur (79.09 E) starts prominently on the front-right hemisphere at t=0
-    base_lon_offset = -62.0
-
-    animated_dots: List[str] = []
-    for lat, lon, is_eq in globe_points:
-        cxs, cys, ops, rs = [], [], [], []
-        for f in range(n_frames + 1):
-            cur_lon = lon + base_lon_offset + (360.0 * f / n_frames)
-            px, py, z = project_3d(lat, cur_lon, gcx, gcy, gr)
-            cxs.append(f"{px:.1f}")
-            cys.append(f"{py:.1f}")
-            if z >= 0:
-                op = 0.28 + 0.62 * (z ** 0.85)  # 0.28..0.90
-                rad = (1.15 if is_eq else 0.95) + (1.05 if is_eq else 1.00) * (z ** 0.8)  # up to 2.2px
-            else:
-                op = 0.12 + 0.16 * (1.0 + z)  # 0.12..0.28
-                rad = 0.60 + 0.35 * (1.0 + z)  # 0.60..0.95
-            ops.append(f"{op:.2f}")
-            rs.append(f"{rad:.2f}")
-
-        animated_dots.append(
-            f'      <circle cx="{cxs[0]}" cy="{cys[0]}" r="{rs[0]}" fill="#ffffff" opacity="{ops[0]}">\n'
-            f'        <animate attributeName="cx" values="{";".join(cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f'        <animate attributeName="cy" values="{";".join(cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f'        <animate attributeName="opacity" values="{";".join(ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f'        <animate attributeName="r" values="{";".join(rs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />\n'
-            f"      </circle>"
+    # Smooth elliptical <path> curves along latitude parallels
+    for lat in lat_levels:
+        pts: List[str] = []
+        for lon_step in range(0, 361, 4):
+            px, py, _ = project_3d(lat, lon_step - lon0_deg, gcx, gcy, gr, pitch_deg, roll_deg)
+            cmd = "M" if lon_step == 0 else "L"
+            pts.append(f"{cmd}{px:.1f},{py:.1f}")
+        wireframe_paths.append(
+            f'    <path d="{" ".join(pts)} Z" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="0.6" stroke-dasharray="1 3" />'
         )
 
-    # Coral-orange Nagpur marker (21.15° N, 79.09° E) tracking 3D rotation
-    ind_cxs, ind_cys, ind_ops, ring_ops, glow_ops = [], [], [], [], []
-    for f in range(n_frames + 1):
-        cur_lon = 79.09 + base_lon_offset + (360.0 * f / n_frames)
-        px, py, z = project_3d(21.15, cur_lon, gcx, gcy, gr)
-        ind_cxs.append(f"{px:.1f}")
-        ind_cys.append(f"{py:.1f}")
-        if z >= 0.0:
-            vis = max(0.0, min(1.0, z / 0.25))
-            ind_ops.append(f"{0.35 + 0.65 * vis:.2f}")
-            ring_ops.append(f"{0.18 + 0.42 * vis:.2f}")
-            glow_ops.append(f"{0.20 + 0.80 * vis:.2f}")
+    # Smooth elliptical <path> curves along longitude meridians (12 full great-circle arcs)
+    for m_lon in range(0, 180, 15):
+        pts = []
+        for a in range(0, 361, 4):
+            if a <= 180:
+                lat_val = -90.0 + a
+                lon_val = float(m_lon)
+            else:
+                lat_val = 90.0 - (a - 180)
+                lon_val = float(m_lon + 180)
+            px, py, _ = project_3d(lat_val, lon_val - lon0_deg, gcx, gcy, gr, pitch_deg, roll_deg)
+            cmd = "M" if a == 0 else "L"
+            pts.append(f"{cmd}{px:.1f},{py:.1f}")
+        wireframe_paths.append(
+            f'    <path d="{" ".join(pts)} Z" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="0.6" stroke-dasharray="1 3" />'
+        )
+
+    # Crisp circular dots at every latitude/longitude intersection + poles
+    grid_coords: List[Tuple[float, float]] = [(90.0, 0.0), (-90.0, 0.0)]
+    for lat in lat_levels:
+        for lon in lon_levels:
+            grid_coords.append((float(lat), float(lon)))
+
+    for lat, lon in grid_coords:
+        px, py, z = project_3d(lat, lon - lon0_deg, gcx, gcy, gr, pitch_deg, roll_deg)
+        if z > 0:
+            # Front hemisphere: r=1.4..2.1, fill-opacity=0.70..0.95
+            rad = 1.40 + 0.70 * (z ** 0.85)
+            op = 0.70 + 0.25 * (z ** 0.85)
+            front_dots.append(
+                f'    <circle cx="{px:.1f}" cy="{py:.1f}" r="{rad:.2f}" fill="#ffffff" fill-opacity="{op:.2f}" />'
+            )
         else:
-            ind_ops.append("0.14")
-            ring_ops.append("0.06")
-            glow_ops.append("0.05")
+            # Back hemisphere: r=0.6..0.9, fill-opacity=0.12..0.28
+            depth_back = 1.0 + z  # 0 at far back (-1), 1 at horizon (0)
+            rad = 0.60 + 0.30 * depth_back
+            op = 0.12 + 0.16 * depth_back
+            back_dots.append(
+                f'    <circle cx="{px:.1f}" cy="{py:.1f}" r="{rad:.2f}" fill="#ffffff" fill-opacity="{op:.2f}" />'
+            )
+
+    # Vermillion-orange Nagpur pin (21.15° N, 79.09° E) in upper-left front quadrant
+    pin_x, pin_y, pin_z = project_3d(21.15, 79.09 - lon0_deg, gcx, gcy, gr, pitch_deg, roll_deg)
 
     # 3. 4-Column Odometer Metric Strip (y=445..558)
     # Column definitions: (col_x, div_x, label, main_strip, sub_text, delay)
@@ -498,27 +494,20 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "  </g>",
             f'  <path class="tagline-fade" d="{tagline_d}" fill="#8b949e" />',
             "",
-            "  <!-- Right Column: True 3D Rotating Dot-Matrix Globe (23.5° Tilt) -->",
-            '  <g id="globe-dots">',
-            *animated_dots,
+            "  <!-- Right Column: Structured 3D Latitude/Longitude Wireframe Dot Globe -->",
+            '  <g id="globe-wireframe">',
+            *wireframe_paths,
+            "  </g>",
+            '  <g id="globe-back">',
+            *back_dots,
+            "  </g>",
+            '  <g id="globe-front">',
+            *front_dots,
             "  </g>",
             "",
-            "  <!-- Glowing Vermillion-Orange Nagpur Location Marker (21.15° N, 79.09° E) -->",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="18" fill="url(#nagpur-glow)" opacity="{glow_ops[0]}">',
-            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="opacity" values="{";".join(glow_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            "  </circle>",
-            f'  <circle class="nagpur-ring" cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="22" fill="none" stroke="#F35627" stroke-width="1.2" opacity="{ring_ops[0]}">',
-            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="opacity" values="{";".join(ring_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            "  </circle>",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="5" fill="#F35627" opacity="{ind_ops[0]}">',
-            f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            f'    <animate attributeName="opacity" values="{";".join(ind_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
-            "  </circle>",
+            "  <!-- Vermillion-Orange Nagpur Location Pin (21.15° N, 79.09° E) -->",
+            f'  <circle class="nagpur-ring" cx="{pin_x:.1f}" cy="{pin_y:.1f}" r="13" fill="none" stroke="#F35627" stroke-width="1" stroke-opacity="0.6" />',
+            f'  <circle cx="{pin_x:.1f}" cy="{pin_y:.1f}" r="3.2" fill="#F35627" />',
             "",
             f'  <text class="fade-in" style="animation-delay:0.8s" x="775" y="394" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e" xml:space="preserve">21.15° N  79.09° E  INDIA</text>',
             "",
