@@ -265,21 +265,23 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             f'    <path class="hero-stroke" pathLength="1000" style="animation-delay:{delay:.3f}s" d="{d}" />'
         )
 
-    # 2. Structured 3D Latitude & Longitude Wireframe Dot Globe
+    # 2. Structured 3D Latitude & Longitude Wireframe Dot Globe with CSS 3D Rotation
     # Centered cx=775, cy=228, r=132, ~22° axial tilt showing concentric polar rings at top
-    # No solid outer border circle; natural silhouette from meridian curves & horizon dots
+    # Uses pre-computed 20-step CSS @keyframes (transform: translate() scale() + opacity)
     gcx, gcy, gr = 775.0, 228.0, 132.0
     pitch_deg, roll_deg = 22.0, -22.0
-    lon0_deg = 107.0  # places Nagpur (21.15° N, 79.09° E) in upper-left front quadrant
+    lon0_deg = 107.0  # puts Nagpur (21.15° N, 79.09° E) in upper-left front quadrant at t=0
+    orbit_dur = 18.0
+    n_steps = 20
 
     wireframe_paths: List[str] = []
-    back_dots: List[str] = []
-    front_dots: List[str] = []
+    orbit_keyframes_css: List[str] = []
+    orbit_dots_svg: List[str] = []
 
     lat_levels = list(range(-75, 76, 15))  # every 15° from -75° to +75°
     lon_levels = list(range(0, 360, 15))   # every 15° around the sphere (24 meridians)
 
-    # Smooth elliptical <path> curves along latitude parallels
+    # Smooth elliptical <path> curves along latitude parallels (including concentric polar rings)
     for lat in lat_levels:
         pts: List[str] = []
         for lon_step in range(0, 361, 4):
@@ -304,35 +306,65 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             cmd = "M" if a == 0 else "L"
             pts.append(f"{cmd}{px:.1f},{py:.1f}")
         wireframe_paths.append(
-            f'    <path d="{" ".join(pts)} Z" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="0.6" stroke-dasharray="1 3" />'
+            f'    <path d="{" ".join(pts)} Z" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="0.6" stroke-dasharray="1 3" />'
         )
 
-    # Crisp circular dots at every latitude/longitude intersection + poles
-    grid_coords: List[Tuple[float, float]] = [(90.0, 0.0), (-90.0, 0.0)]
-    for lat in lat_levels:
+    # Pre-compute 20-step 3D orbital @keyframes per latitude parallel
+    for l_idx, lat in enumerate(lat_levels):
+        kf_name = f"orbLat{l_idx}"
+        kf_lines = [f"    @keyframes {kf_name} {{"]
+        for k in range(n_steps + 1):
+            pct = (100.0 * k) / n_steps
+            lon_deg = (360.0 * k) / n_steps
+            dx, dy, z = project_3d(lat, lon_deg, 0.0, 0.0, gr, pitch_deg, roll_deg)
+            if z > 0:
+                sc = 1.00 + 0.20 * (z ** 0.85)   # 1.00 .. 1.20
+                op = 0.75 + 0.20 * (z ** 0.85)   # 0.75 .. 0.95
+            else:
+                depth_back = 1.0 + z
+                sc = 0.45 + 0.15 * depth_back    # 0.45 .. 0.60
+                op = 0.12 + 0.13 * depth_back    # 0.12 .. 0.25
+            kf_lines.append(
+                f"      {pct:.0f}% {{ transform: translate({dx:.1f}px, {dy:.1f}px) scale({sc:.2f}); opacity: {op:.2f}; }}"
+            )
+        kf_lines.append("    }")
+        orbit_keyframes_css.append("\n".join(kf_lines))
+
+        # 24 grid intersection dots orbiting along this latitude parallel via phase-shifted delay
         for lon in lon_levels:
-            grid_coords.append((float(lat), float(lon)))
+            phase_deg = (lon - lon0_deg) % 360.0
+            delay_s = -(phase_deg / 360.0) * orbit_dur
+            orbit_dots_svg.append(
+                f'    <circle class="globe-dot" cx="0" cy="0" r="1.65" fill="#ffffff" style="animation:{kf_name} {orbit_dur:.0f}s linear {delay_s:.2f}s infinite" />'
+            )
 
-    for lat, lon in grid_coords:
-        px, py, z = project_3d(lat, lon - lon0_deg, gcx, gcy, gr, pitch_deg, roll_deg)
+    # Fixed North & South Poles along the 22° tilted spin axis
+    for pole_lat in (90.0, -90.0):
+        dx, dy, pz = project_3d(pole_lat, 0.0, 0.0, 0.0, gr, pitch_deg, roll_deg)
+        p_rad = 1.55 if pz > 0 else 0.85
+        p_op = 0.85 if pz > 0 else 0.20
+        orbit_dots_svg.append(
+            f'    <circle cx="{dx:.1f}" cy="{dy:.1f}" r="{p_rad:.2f}" fill="#ffffff" fill-opacity="{p_op:.2f}" />'
+        )
+
+    # Pre-compute 20-step 3D orbital @keyframes for Nagpur pin (21.15° N, 79.09° E) in sync
+    nagpur_kf_lines = ["    @keyframes orbNagpur {"]
+    for k in range(n_steps + 1):
+        pct = (100.0 * k) / n_steps
+        lon_deg = (79.09 - lon0_deg) + (360.0 * k) / n_steps
+        dx, dy, z = project_3d(21.15, lon_deg, 0.0, 0.0, gr, pitch_deg, roll_deg)
         if z > 0:
-            # Front hemisphere: r=1.4..2.1, fill-opacity=0.70..0.95
-            rad = 1.40 + 0.70 * (z ** 0.85)
-            op = 0.70 + 0.25 * (z ** 0.85)
-            front_dots.append(
-                f'    <circle cx="{px:.1f}" cy="{py:.1f}" r="{rad:.2f}" fill="#ffffff" fill-opacity="{op:.2f}" />'
-            )
+            sc = 0.96 + 0.12 * (z ** 0.85)  # ~0.96 .. 1.08
+            op = 0.82 + 0.18 * (z ** 0.85)  # 0.82 .. 1.00
         else:
-            # Back hemisphere: r=0.6..0.9, fill-opacity=0.12..0.28
-            depth_back = 1.0 + z  # 0 at far back (-1), 1 at horizon (0)
-            rad = 0.60 + 0.30 * depth_back
-            op = 0.12 + 0.16 * depth_back
-            back_dots.append(
-                f'    <circle cx="{px:.1f}" cy="{py:.1f}" r="{rad:.2f}" fill="#ffffff" fill-opacity="{op:.2f}" />'
-            )
-
-    # Vermillion-orange Nagpur pin (21.15° N, 79.09° E) in upper-left front quadrant
-    pin_x, pin_y, pin_z = project_3d(21.15, 79.09 - lon0_deg, gcx, gcy, gr, pitch_deg, roll_deg)
+            depth_back = 1.0 + z
+            sc = 0.72 + 0.14 * depth_back
+            op = 0.16 + 0.12 * depth_back  # dims smoothly behind sphere
+        nagpur_kf_lines.append(
+            f"      {pct:.0f}% {{ transform: translate({dx:.1f}px, {dy:.1f}px) scale({sc:.2f}); opacity: {op:.2f}; }}"
+        )
+    nagpur_kf_lines.append("    }")
+    orbit_keyframes_css.append("\n".join(nagpur_kf_lines))
 
     # 3. 4-Column Odometer Metric Strip (y=445..558)
     # Column definitions: (col_x, div_x, label, main_strip, sub_text, delay)
@@ -443,6 +475,7 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "      0% { transform: translateY(0px); }",
             "      100% { transform: translateY(-92px); }",
             "    }",
+            *orbit_keyframes_css,
             "    .hero-stroke {",
             "      fill: #ffffff;",
             "      stroke: #ffffff;",
@@ -465,6 +498,13 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "    .bio-fade {",
             "      opacity: 0;",
             "      animation: fadeUp 0.8s ease-out both;",
+            "    }",
+            "    .nagpur-orbit {",
+            "      transform-origin: 0px 0px;",
+            f"      animation: orbNagpur {orbit_dur:.0f}s linear infinite;",
+            "    }",
+            "    .globe-dot {",
+            "      transform-origin: 0px 0px;",
             "    }",
             "    .nagpur-ring {",
             "      transform-box: fill-box;",
@@ -494,20 +534,17 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "  </g>",
             f'  <path class="tagline-fade" d="{tagline_d}" fill="#8b949e" />',
             "",
-            "  <!-- Right Column: Structured 3D Latitude/Longitude Wireframe Dot Globe -->",
+            "  <!-- Right Column: Structured 3D Rotating Latitude/Longitude Wireframe Dot Globe -->",
             '  <g id="globe-wireframe">',
             *wireframe_paths,
             "  </g>",
-            '  <g id="globe-back">',
-            *back_dots,
+            f'  <g id="globe-dots" transform="translate({gcx:.0f}, {gcy:.0f})">',
+            *orbit_dots_svg,
+            '    <g class="nagpur-orbit">',
+            '      <circle class="nagpur-ring" cx="0" cy="0" r="13" fill="none" stroke="#F35627" stroke-width="1" stroke-opacity="0.65" />',
+            '      <circle cx="0" cy="0" r="3.2" fill="#F35627" />',
+            "    </g>",
             "  </g>",
-            '  <g id="globe-front">',
-            *front_dots,
-            "  </g>",
-            "",
-            "  <!-- Vermillion-Orange Nagpur Location Pin (21.15° N, 79.09° E) -->",
-            f'  <circle class="nagpur-ring" cx="{pin_x:.1f}" cy="{pin_y:.1f}" r="13" fill="none" stroke="#F35627" stroke-width="1" stroke-opacity="0.6" />',
-            f'  <circle cx="{pin_x:.1f}" cy="{pin_y:.1f}" r="3.2" fill="#F35627" />',
             "",
             f'  <text class="fade-in" style="animation-delay:0.8s" x="775" y="394" text-anchor="middle" font-family="{MONO_FONT}" font-size="10.5" letter-spacing="2.2" fill="#8b949e" xml:space="preserve">21.15° N  79.09° E  INDIA</text>',
             "",
