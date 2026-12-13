@@ -291,7 +291,7 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "",
             "  <!-- Top Metadata Bar -->",
             f'  <text x="0" y="32" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E" xml:space="preserve">BACKEND &amp; AI/ML&#160;&#160;&#160;/&#160;&#160;&#160;RAMDEOBABA UNIVERSITY</text>',
-            '  <circle cx="760" cy="28" r="4" fill="#F2542D" />',
+            '  <circle cx="760" cy="28" r="4" fill="#F35627" />',
             f'  <text x="1000" y="32" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">AWS STUDENT BUILDER GROUP</text>',
             '  <line x1="0" y1="54" x2="1000" y2="54" stroke="#21262D" stroke-width="1" />',
             "",
@@ -306,12 +306,12 @@ def build_hero_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
             "  </g>",
             "",
             "  <!-- Central India Marker (21.15° N, 79.09° E) -->",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="22" fill="none" stroke="#FF5522" stroke-opacity="0.55" stroke-width="1.2" opacity="{ring_ops[0]}">',
+            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="22" fill="none" stroke="#F35627" stroke-opacity="0.55" stroke-width="1.2" opacity="{ring_ops[0]}">',
             f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="opacity" values="{";".join(ring_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             "  </circle>",
-            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="5" fill="#FF5522" opacity="{ind_ops[0]}">',
+            f'  <circle cx="{ind_cxs[0]}" cy="{ind_cys[0]}" r="5" fill="#F35627" opacity="{ind_ops[0]}">',
             f'    <animate attributeName="cx" values="{";".join(ind_cxs)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="cy" values="{";".join(ind_cys)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
             f'    <animate attributeName="opacity" values="{";".join(ind_ops)}" keyTimes="{key_times}" dur="20s" repeatCount="indefinite" />',
@@ -401,7 +401,7 @@ def build_record_svg(reg: VectorTextRenderer, ita: VectorTextRenderer) -> str:
         '  <rect x="0" y="0" width="1000" height="470" fill="#0D1117" />',
         "",
         "  <!-- Section Header -->",
-        f'  <text x="0" y="32" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F2542D">(01)</text>',
+        f'  <text x="0" y="32" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F35627">(01)</text>',
         f'  <text x="42" y="32" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">RECORD</text>',
         f'  <text x="1000" y="32" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">2023 — NOW</text>',
         '  <line x1="0" y1="52" x2="1000" y2="52" stroke="#21262D" stroke-width="1" />',
@@ -455,7 +455,7 @@ def build_signal_svg() -> str:
         '  <rect x="0" y="0" width="1000" height="200" fill="#0D1117" />',
         "",
         "  <!-- Section Header -->",
-        f'  <text x="0" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F2542D">(02)</text>',
+        f'  <text x="0" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F35627">(02)</text>',
         f'  <text x="42" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">SIGNAL</text>',
         f'  <text x="1000" y="30" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">CONSISTENT PRACTICE  •  12 MONTHS</text>',
         '  <line x1="0" y1="48" x2="1000" y2="48" stroke="#21262D" stroke-width="1" />',
@@ -478,7 +478,7 @@ def build_signal_svg() -> str:
             py = y_start + r_idx * dy
             roll = rng.random() + week_boost
             if roll > 1.08:
-                fill, op = "#F2542D", "0.95"
+                fill, op = "#F35627", "0.95"
             elif roll > 0.88:
                 fill, op = "#E6EDF3", "0.90"
             elif roll > 0.62:
@@ -518,7 +518,7 @@ def build_section_header_svg(
         [
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 52" width="1000" height="52" role="img" aria-label="{aria_label}">',
             '  <rect x="0" y="0" width="1000" height="52" fill="#0D1117" />',
-            f'  <text x="0" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F2542D">{index}</text>',
+            f'  <text x="0" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#F35627">{index}</text>',
             f'  <text x="42" y="30" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">{title}</text>',
             f'  <text x="1000" y="30" text-anchor="end" font-family="{MONO_FONT}" font-size="11" letter-spacing="2.5" fill="#8B949E">{right_label}</text>',
             '  <line x1="0" y1="48" x2="1000" y2="48" stroke="#21262D" stroke-width="1" />',
@@ -528,7 +528,7 @@ def build_section_header_svg(
     )
 
 
-def build_elsewhere_pill_svg(label: str, width: int, dot_color: str = "#F2542D") -> str:
+def build_elsewhere_pill_svg(label: str, width: int, dot_color: str = "#F35627") -> str:
     """Build a minimal dark editorial link pill SVG for the Elsewhere footer."""
     return "\n".join(
         [
@@ -554,14 +554,14 @@ def main() -> None:
         "record.svg": build_record_svg(reg, ita),
         "signal.svg": build_signal_svg(),
         "snake-header.svg": build_section_header_svg(
-            "(02)", "SIGNAL  ·  CONTRIBUTION SNAKE", "LIVE GRAPH  •  DAILY SYNC", "Signal"
+            "(02)", "SIGNAL · CONTRIBUTION SNAKE", "LIVE GRAPH · DAILY SYNC", "Signal"
         ),
         "stack-header.svg": build_section_header_svg(
-            "(03)", "STACK &amp; ELSEWHERE", "TOOLS  •  PROJECTS  •  CONNECT", "Stack and Elsewhere"
+            "(03)", "STACK &amp; ELSEWHERE", "TOOLS · PROJECTS · CONNECT", "Stack and Elsewhere"
         ),
-        "link-github.svg": build_elsewhere_pill_svg("GITHUB", 104),
-        "link-linkedin.svg": build_elsewhere_pill_svg("LINKEDIN", 120, "#8B949E"),
-        "link-email.svg": build_elsewhere_pill_svg("EMAIL", 96, "#8B949E"),
+        "link-github.svg": build_elsewhere_pill_svg("GITHUB", 104, "#F35627"),
+        "link-linkedin.svg": build_elsewhere_pill_svg("LINKEDIN", 120, "#F35627"),
+        "link-email.svg": build_elsewhere_pill_svg("EMAIL", 96, "#F35627"),
     }
 
     for fname, content in outputs.items():

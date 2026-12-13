@@ -27,8 +27,8 @@ jobs:
         with:
           github_user_name: jhanavishukla
           outputs: |
-            dist/github-contribution-grid-snake.svg
-            dist/github-contribution-grid-snake-dark.svg?palette=github-dark
+            dist/github-contribution-grid-snake.svg?color_snake=#f35627&color_dots=#ebedf0,#fbd3c5,#f89e82,#f5744e,#f35627
+            dist/github-contribution-grid-snake-dark.svg?palette=github-dark&color_snake=#f35627&color_dots=#161b22,#4d2217,#87351e,#c24624,#f35627
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
